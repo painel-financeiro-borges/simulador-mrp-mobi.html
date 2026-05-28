@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Borges Soluções Digitais</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bgPrincipal: '#0F1115',
+                        bgCard: '#171A21',
+                        textoPrincipal: '#FFFFFF',
+                        textoSecundario: '#A8B0C0',
+                        corPrincipal: '#3B82F6',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #0F1115; color: #FFFFFF; font-family: 'Arial', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0F1115; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #171A21; border-radius: 3px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col custom-scrollbar">
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Configuração do seu Firebase - INSIRA SEUS DADOS AQUI
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY",
+            authDomain: "SEU_AUTH_DOMAIN",
+            projectId: "SEU_PROJECT_ID",
+            storageBucket: "SEU_STORAGE_BUCKET",
+            messagingSenderId: "SEU_MESSAGING_SENDER_ID",
+            appId: "SEU_APP_ID"
+        };
+
+        // Inicializa o Firebase e Firestore
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // FUNÇÕES OPERACIONAIS DO PAINEL ALFA
+
+        // 1. Cadastrar Cliente e criar no banco de dados
+        async function cadastrarCliente(nome, contato, plano, status, mrr) {
+            try {
+                const docRef = await addDoc(collection(db, "clients"), {
+                    nome: nome,
+                    contato: contato,
+                    plano: plano,
+                    status: status,
+                    mrr: parseFloat(mrr),
+                    dataCriacao: new Date().toISOString()
+                });
+                alert("Cliente cadastrado com sucesso no Painel Alfa!");
+                carregarClientes();
+            } catch (e) {
+                console.error("Erro ao salvar cliente: ", e);
+            }
+        }
+
+        // 2. Carregar Clientes em Tempo Real na Tabela
+        async function carregarClientes() {
+            const listaClientes = document.getElementById("tabela-clientes");
+            if (!listaClientes) return;
+            listaClientes.innerHTML = "";
+            
+            let totalMRR = 0;
+            const q = query(collection(db, "clients"));
+            const querySnapshot = await getDocs(q);
+            
+            querySnapshot.forEach((doc) => {
+                const dados = doc.data();
+                totalMRR += dados.mrr || 0;
+                
+                listaClientes.innerHTML += `
+                    <tr class="border-b border-bgPrincipal">
+                        <td class="px-4 py-3 font-medium">${dados.nome}</td>
+                        <td class="px-4 py-3 text-textoSecundario">${dados.plano}</td>
+                        <td class="px-4 py-3 text-right">R$ ${dados.mrr.toFixed(2)}</td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="px-2 py-1 text-xs rounded ${dados.status === 'Ativo' ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}">
+                                ${dados.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+            document.getElementById("mrr-total").innerText = `R$ ${totalMRR.toFixed(2)}`;
+        }
+
+        // 3. Registrar Chamado de Suporte (Motor Base)
+        async function enviarSuporte(clienteNome, solicitacao, prioridade) {
+            try {
+                await addDoc(collection(db, "support"), {
+                    cliente: clienteNome,
+                    solicitacao: solicitacao,
+                    prioridade: prioridade,
+                    status: "Aberto",
+                    data: new Date().toISOString()
+                });
+                alert("Solicitação enviada com sucesso! Limite de 3 ajustes pequenos ativado.");
+            } catch (e) {
+                console.error("Erro ao enviar chamado: ", e);
+            }
+        }
+
+        // Event Listeners para os formulários da interface
+        window.addEventListener('DOMContentLoaded', () => {
+            carregarClientes();
+
+            document.getElementById("form-cliente")?.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const nome = document.getElementById("cli-nome").value;
+                const contato = document.getElementById("cli-contato").value;
+                const plano = document.getElementById("cli-plano").value;
+                const status = document.getElementById("cli-status").value;
+                const mrr = document.getElementById("cli-mrr").value;
+                cadastrarCliente(nome, contato, plano, status, mrr);
+                e.target.reset();
+            });
+
+            document.getElementById("form-suporte")?.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const cliente = document.getElementById("sup-cliente").value;
+                const msg = document.getElementById("sup-msg").value;
+                const prioridade = document.getElementById("sup-prioridade").value;
+                enviarSuporte(cliente, msg, prioridade);
+                e.target.reset();
+            });
+        });
+    </script>
+
+    <header class="bg-bgCard border-b border-gray-800 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center gap-2">
+            <div class="w-3 h-3 bg-corPrincipal rounded-full animate-pulse"></div>
+            <h1 class="text-lg font-bold tracking-wide">BORGES SOLUÇÕES DIGITAIS</h1>
+        </div>
+        <nav class="flex gap-4 text-sm text-textoSecundario">
+            <button onclick="switchAba('alfa')" class="hover:text-textoPrincipal transition px-3 py-1 rounded bg-bgPrincipal text-textoPrincipal" id="btn-alfa">Painel Alfa</button>
+            <button onclick="switchAba('cliente')" class="hover:text-textoPrincipal transition px-3 py-1 rounded" id="btn-cliente">Experiência do Cliente</button>
+        </nav>
+    </header>
+
+    <main class="flex-1 p-6 max-w-7xl w-full mx-auto">
+        
+        <section id="aba-alfa" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-bgCard p-4 rounded-xl border border-gray-800">
+                    <p class="text-sm text-textoSecundario">Faturamento Recorrente (MRR)</p>
+                    <p class="text-2xl font-bold text-corPrincipal mt-1" id="mrr-total">R$ 0,00</p>
+                </div>
+                <div class="bg-bgCard p-4 rounded-xl border border-gray-800">
+                    <p class="text-sm text-textoSecundario">Mecanismo de Escala</p>
+                    <p class="text-base font-medium text-textoPrincipal mt-1">Base Reutilizável Ativa</p>
+                </div>
+                <div class="bg-bgCard p-4 rounded-xl border border-gray-800">
+                    <p class="text-sm text-textoSecundario">Domínio de Entrega</p>
+                    <p class="text-base font-medium text-green-400 mt-1">solucoesdigitais.site</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-bgCard p-5 rounded-xl border border-gray-800 h-fit">
+                    <h2 class="text-md font-bold mb-4 flex items-center gap-2">
+                        <span>🚀</span> Lançar Novo Sistema (Template)
+                    </h2>
+                    <form id="form-cliente" class="space-y-3 text-sm">
+                        <div>
+                            <label class="block text-textoSecundario mb-1">Nome do Cliente / Negócio</label>
+                            <input type="text" id="cli-nome" required class="w-full bg-bgPrincipal border border-gray-700 rounded px-3 py-2 text-textoPrincipal focus:outline-none focus:border-corPrincipal">
+                        </div>
+                        <div>
+                            <label class="block text-textoSecundario mb-1">WhatsApp / Contato</label>
+                            <input type="text" id="cli-contato" required class="w-full bg-bgPrincipal border border-gray-700 rounded px-3 py-2 text-textoPrincipal focus:outline-none focus:border-corPrincipal" placeholder="(75) 99999-9999">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-textoSecundario mb-1">Escolher Template</label>
+                                <select id="cli-plano" class="w-full bg-bgPrincipal border border-gray-700 rounded px-2 py-2 text-textoPrincipal focus:outline-none">
+                                    <option value="Capoeira v1.0">Módulo Capoeira</option>
+                                    <option value="Personal Trainer">Módulo Personal</option>
+                                    <option value="Comércio Local">Módulo Agenda/CRM</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-textoSecundario mb-1">Valor Mensal</label>
+                                <input type="number" id="cli-mrr" value="49" required class="w-full bg-bgPrincipal border border-gray-700 rounded px-3 py-2 text-textoPrincipal focus:outline-none focus:border-corPrincipal">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-textoSecundario mb-1">Status Inicial</label>
+                            <select id="cli-status" class="w-full bg-bgPrincipal border border-gray-700 rounded px-2 py-2 text-textoPrincipal focus:outline-none">
+                                <option value="Ativo">Ativo (Produção)</option>
+                                <option value="Demonstração">Demonstração (Bloqueio automático em 3 dias)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-corPrincipal hover:bg-blue-600 transition text-textoPrincipal font-bold py-2 rounded mt-2">
+                            Criar Estrutura no Firestore
+                        </button>
+                    </form>
+                </div>
+
+                <div class="bg-bgCard p-5 rounded-xl border border-gray-800 lg:col-span-2 flex flex-col">
+                    <h2 class="text-md font-bold mb-4 flex items-center gap-2">
+                        <span>📊</span> Operação e Clientes Ativos
+                    </h2>
+                    <div class="overflow-x-auto flex-1 custom-scrollbar">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead>
+                                <tr class="text-textoSecundario border-b border-gray-800 text-xs uppercase">
+                                    <th class="px-4 py-2">Cliente / Empresa</th>
+                                    <th class="px-4 py-2">Módulo Ativo</th>
+                                    <th class="px-4 py-2 text-right">Mensalidade</th>
+                                    <th class="px-4 py-2 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-clientes">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="aba-cliente" class="hidden space-y-6">
+            <div class="bg-bgCard p-6 rounded-xl border border-gray-800 text-center max-w-xl mx-auto space-y-4">
+                <div class="w-16 h-16 bg-corPrincipal/10 text-corPrincipal rounded-full flex items-center justify-center mx-auto text-2xl font-bold">
+                    B
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-textoPrincipal">Bem-vindo ao seu Sistema Inteligente</h2>
+                    <p class="text-sm text-textoSecundario mt-1">Configurado e otimizado por Borges Soluções Digitais</p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2 pt-2 text-sm text-left">
+                    <a href="#" onclick="alert('Funcionalidade de PWA ativa: No celular, clique em Compartilhar > Adicionar à Tela de Início para usar como Aplicativo.')" class="bg-bgPrincipal p-3 rounded border border-gray-700 flex items-center justify-between hover:border-corPrincipal transition">
+                        <div>
+                            <p class="font-bold text-textoPrincipal">📲 Instalar Aplicativo Próprio</p>
+                            <p class="text-xs text-textoSecundario">Acesse direto da sua tela inicial sem instalar nada da Play Store.</p>
+                        </div>
+                        <span class="text-corPrincipal font-bold">→</span>
+                    </a>
+                    
+                    <div class="bg-bgPrincipal p-3 rounded border border-gray-700">
+                        <p class="font-bold text-textoPrincipal mb-2">🛠️ Central de Ajustes Rápidos (Suporte)</p>
+                        <form id="form-suporte" class="space-y-2 mt-2">
+                            <input type="text" id="sup-cliente" placeholder="Seu Nome ou Empresa" required class="w-full bg-bgCard border border-gray-700 rounded px-2 py-1.5 text-xs text-textoPrincipal focus:outline-none">
+                            <textarea id="sup-msg" placeholder="Descreva o ajuste curto (Ex: alterar cor do botão, mudar texto de aviso)" required rows="2" class="w-full bg-bgCard border border-gray-700 rounded px-2 py-1.5 text-xs text-textoPrincipal focus:outline-none"></textarea>
+                            <div class="flex justify-between items-center gap-2">
+                                <select id="sup-prioridade" class="bg-bgCard border border-gray-700 rounded px-2 py-1 text-xs text-textoSecundario focus:outline-none">
+                                    <option value="Baixa">Ajuste Comum</option>
+                                    <option value="Urgente">Urgente (Sistema Fora do Ar)</option>
+                                </select>
+                                <button type="submit" class="bg-corPrincipal hover:bg-blue-600 text-textoPrincipal font-bold text-xs px-3 py-1.5 rounded transition">
+                                    Abrir Chamado
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <p class="text-xs text-textoSecundario pt-2">🔑 Hospedagem segura e banco de dados criptografado ativos.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-bgCard border-t border-gray-800 text-center py-4 text-xs text-textoSecundario mt-6">
+        <p>© 2026 Borges Soluções Digitais. Operação Enxuta & Sistemas Inteligentes.</p>
+    </footer>
+
+    <script>
+        function switchAba(aba) {
+            const painelAlfa = document.getElementById("aba-alfa");
+            const painelCliente = document.getElementById("aba-cliente");
+            const btnAlfa = document.getElementById("btn-alfa");
+            const btnCliente = document.getElementById("btn-cliente");
+
+            if(aba === 'alfa') {
+                painelAlfa.classList.remove("hidden");
+                painelCliente.classList.add("hidden");
+                btnAlfa.classList.add("bg-bgPrincipal", "text-textoPrincipal");
+                btnCliente.classList.remove("bg-bgPrincipal", "text-textoPrincipal");
+            } else {
+                painelAlfa.classList.add("hidden");
+                painelCliente.classList.remove("hidden");
+                btnCliente.classList.add("bg-bgPrincipal", "text-textoPrincipal");
+                btnAlfa.classList.remove("bg-bgPrincipal", "text-textoPrincipal");
+            }
+        }
+    </script>
+</body>
+</html>
